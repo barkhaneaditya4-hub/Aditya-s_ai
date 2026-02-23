@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Universal AI</title>
+
+<script>
+tailwind.config = { darkMode: 'class' }
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+html,body{height:100%}
+pre{background:#0f172a;color:#f8fafc;padding:1rem;border-radius:.75rem;overflow:auto}
+</style>
+</head>
+
+<body class="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
+
+<div id="loading" class="flex items-center justify-center min-h-screen text-gray-500">
+Loading Universal AI...
+</div>
+
+<div id="app" class="hidden min-h-screen flex">
+
+<!-- Sidebar -->
+<aside id="sidebar"
+class="fixed md:relative z-40 inset-y-0 left-0 w-72 bg-white dark:bg-gray-800 border-r dark:border-gray-700 transform -translate-x-full md:translate-x-0 transition duration-300 flex flex-col">
+
+<div class="p-4 flex justify-between items-center border-b dark:border-gray-700">
+<span class="font-semibold text-lg">Universal AI</span>
+<button id="newChatBtn" class="text-blue-500 text-xl">＋</button>
+</div>
+
+<div id="chatList" class="flex-1 overflow-y-auto"></div>
+
+<div class="p-4 border-t dark:border-gray-700 space-y-2 text-sm">
+<button id="settingsBtn" class="block w-full text-left">⚙ Settings</button>
+<button id="darkToggle" class="block w-full text-left">🌙 Toggle Dark</button>
+</div>
+</aside>
+
+<div id="overlay" class="fixed inset-0 bg-black bg-opacity-40 hidden md:hidden z-30"></div>
+
+<!-- Main -->
+<div class="flex-1 flex flex-col min-h-screen">
+
+<!-- Top bar -->
+<div class="flex items-center justify-between p-4 border-b dark:border-gray-700 bg-white dark:bg-gray-900">
+<div class="flex items-center gap-3">
+<button id="menuBtn" class="md:hidden">☰</button>
+<h1 class="font-semibold text-lg">Universal AI</h1>
+</div>
+
+<div class="relative">
+<button id="profileBtn" class="w-8 h-8 rounded-full bg-blue-500 text-white">U</button>
+<div id="profileMenu" class="hidden absolute right-0 mt-2 w-40 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-lg">
+<button class="block w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700">Login (UI)</button>
+<button id="logoutBtn" class="block w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700">Logout</button>
+</div>
+</div>
+</div>
+
+<!-- Messages -->
+<div id="messages" class="flex-1 overflow-y-auto p-6 pb-40 relative">
+
+<div id="homeScreen" class="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+<h2 class="text-3xl font-semibold mb-3 text-gray-800 dark:text-gray-100">Good to see you 👋</h2>
+<p class="text-gray-500 dark:text-gray-400 mb-8">What can I help you build today?</p>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl w-full">
+<button class="suggestion card" data-text="Explain AI like I'm 5">Explain AI simply</button>
+<button class="suggestion card" data-text="Build a SaaS startup idea">Startup idea</button>
+<button class="suggestion card" data-text="Design a landing page copy">Landing page copy</button>
+<button class="suggestion card" data-text="Latest tech trends 2026">Tech trends</button>
+</div>
+</div>
+
+</div>
+
+<!-- Input -->
+<div class="fixed bottom-0 left-0 md:left-72 right-0 bg-white dark:bg-gray-800 border-t dark:border-gray-700 p-4">
+<div class="flex gap-2">
+<textarea id="userInput" rows="1"
+class="flex-1 resize-none border rounded-xl p-3 dark:bg-gray-700 dark:border-gray-600"
+placeholder="Message Universal AI..."></textarea>
+<button id="sendBtn"
+class="bg-blue-600 text-white px-5 rounded-xl">Send</button>
+</div>
+</div>
+
+</div>
+</div>
+
+<script>
+(function(){
+
+const $=id=>document.getElementById(id);
+
+const state={
+chats:JSON.parse(localStorage.getItem("chats")||"[]"),
+current:null,
+apiKey:localStorage.getItem("apiKey")||"",
+model:localStorage.getItem("model")||"deepseek/deepseek-r1:free",
+dark:localStorage.getItem("dark")==="true"
+};
+
+function init(){
+if(!state.chats.length) createChat();
+state.current=state.chats[0].id;
+applyTheme();
+renderChats();
+renderMessages();
+attach();
+$("loading").remove();
+$("app").classList.remove("hidden");
+}
+
+function createChat(){
+const chat={id:Date.now(),title:"New Chat",messages:[]};
+state.chats.unshift(chat);
+save();
+}
+
+function save(){localStorage.setItem("chats",JSON.stringify(state.chats))}
+
+function applyTheme(){document.documentElement.classList.toggle("dark",state.dark)}
+
+function getChat(){return state.chats.find(c=>c.id===state.current)}
+
+function renderChats(){
+$("chatList").innerHTML="";
+state.chats.forEach(c=>{
+const div=document.createElement("div");
+div.className="p-3 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer flex justify-between";
+div.innerHTML=`<span>${c.title}</span>
+<button class="rename text-xs text-blue-500">⋯</button>`;
+div.onclick=()=>{state.current=c.id;renderMessages();closeSidebar()};
+div.querySelector(".rename").onclick=(e)=>{
+e.stopPropagation();
+const name=prompt("Rename chat:",c.title);
+if(name){c.title=name;save();renderChats()}
+};
+$("chatList").appendChild(div);
+});
+}
+
+function renderMessages(){
+const chat=getChat();
+$("messages").querySelectorAll(".msg").forEach(e=>e.remove());
+$("homeScreen").classList.toggle("hidden",chat.messages.length>0);
+chat.messages.forEach(m=>addMsg(m));
+scroll();
+}
+
+function addMsg(m){
+const wrap=document.createElement("div");
+wrap.className="msg mb-4 "+(m.role==="user"?"text-right":"text-left");
+
+const bubble=document.createElement("div");
+bubble.className=m.role==="user"
+?"inline-block bg-blue-600 text-white p-3 rounded-2xl max-w-xl"
+:"inline-block bg-gray-200 dark:bg-gray-700 p-3 rounded-2xl max-w-xl relative";
+
+bubble.innerHTML=marked.parse(m.content||"");
+
+if(m.role==="assistant"){
+const menu=document.createElement("button");
+menu.textContent="⋯";
+menu.className="absolute top-2 right-2 text-xs opacity-60";
+menu.onclick=()=>alert("More options coming soon");
+bubble.appendChild(menu);
+}
+
+wrap.appendChild(bubble);
+$("messages").appendChild(wrap);
+}
+
+function scroll(){$("messages").scrollTop=$("messages").scrollHeight}
+
+async function send(){
+const txt=$("userInput").value.trim();
+if(!txt)return;
+$("userInput").value="";
+const chat=getChat();
+chat.messages.push({role:"user",content:txt});
+addMsg({role:"user",content:txt});
+scroll();
+save();
+await stream(chat);
+}
+
+async function stream(chat){
+if(!state.apiKey){alert("Set API key in Settings");return}
+
+const ai={role:"assistant",content:""};
+chat.messages.push(ai);
+addMsg(ai);
+const bubble=$("messages").lastChild.querySelector("div");
+
+const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+state.apiKey
+},
+body:JSON.stringify({
+model:state.model,
+stream:true,
+messages:chat.messages
+})
+});
+
+const reader=res.body.getReader();
+const decoder=new TextDecoder();
+
+while(true){
+const {done,value}=await reader.read();
+if(done)break;
+decoder.decode(value).split("\n").forEach(line=>{
+if(line.startsWith("data: ")){
+const data=line.replace("data: ","").trim();
+if(data==="[DONE]")return;
+try{
+const json=JSON.parse(data);
+const token=json.choices?.[0]?.delta?.content;
+if(token){
+ai.content+=token;
+bubble.innerHTML=marked.parse(ai.content);
+scroll();
+}
+}catch{}
+}
+});
+}
+save();
+}
+
+function attach(){
+$("sendBtn").onclick=send;
+$("userInput").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}
+});
+$("newChatBtn").onclick=()=>{createChat();renderChats();renderMessages()};
+$("darkToggle").onclick=()=>{
+state.dark=!state.dark;
+localStorage.setItem("dark",state.dark);
+applyTheme();
+};
+$("settingsBtn").onclick=()=>{
+const key=prompt("OpenRouter API Key:",state.apiKey||"");
+if(key!==null){state.apiKey=key;localStorage.setItem("apiKey",key)}
+};
+$("menuBtn").onclick=openSidebar;
+$("overlay").onclick=closeSidebar;
+$("profileBtn").onclick=()=>$("profileMenu").classList.toggle("hidden");
+document.querySelectorAll(".suggestion").forEach(b=>{
+b.className+=" card";
+b.onclick=()=>{$("userInput").value=b.dataset.text;$("userInput").focus()}
+});
+}
+
+function openSidebar(){
+$("sidebar").classList.remove("-translate-x-full");
+$("overlay").classList.remove("hidden");
+}
+function closeSidebar(){
+$("sidebar").classList.add("-translate-x-full");
+$("overlay").classList.add("hidden");
+}
+
+document.addEventListener("DOMContentLoaded",init);
+
+})();
+</script>
+
+</body>
+  </html>
